@@ -1,5 +1,5 @@
 #![warn(clippy::all, rust_2018_idioms)]
-
+#[expect(clippy::cast_possible_truncation)]
 /// This module contains functions for creating pairs of students.
 /// Given a list of n students, we will create all pairs of students in the following manner:
 /// If the students are called A,B,C,D,E,F, then a possible pairing is (A,B), (C,D) and (E,F).
@@ -16,8 +16,8 @@ use std::collections::HashSet;
 
 #[derive(Clone, Debug)]
 enum Parity {
-    EVEN,
-    ODD,
+    Even,
+    Odd,
 }
 
 #[derive(Clone, Debug)]
@@ -32,10 +32,10 @@ impl Pairs {
     /// pairs[3][4] contains the period where student number 3 and 4 are paired e.g. pairs[3][4] =Some(7).
     /// We have pairs[3][4]=pairs[4][3] and pairs[i][i]= Nome
     fn new(org_size: usize) -> Self {
-        let size  = if org_size % 2 != 0 {
-            1 + org_size
-        } else {
+        let size = if org_size.is_multiple_of(2) {
             org_size
+        } else {
+            1 + org_size
         };
         let mut pairs = vec![vec![None; size]; size];
         for i in 0..size {
@@ -48,17 +48,13 @@ impl Pairs {
                     pairs[i][size - 1] = Some(nr);
                     pairs[size - 1][j] = Some(nr);
                 } else if pairs[i][j].is_some() {
-                    continue;
                 } else {
                     pairs[i][j] = Some((i + j) % (size - 1));
                     pairs[j][i] = Some((i + j) % (size - 1));
                 }
             }
         }
-        Pairs {
-            pairs,
-            size,
-        }
+        Self { pairs, size }
     }
 }
 
@@ -68,12 +64,11 @@ fn list_of_pairs(pairs: &Pairs, nr: usize) -> Vec<(usize, usize)> {
     for i in 0..pairs.size {
         if taken.contains(&i) {
             continue;
-        } else {
-            for j in 0..pairs.size {
-                if pairs.pairs[i][j] == Some(nr) {
-                    pair.push((i, j));
-                    taken.insert(j);
-                }
+        }
+        for j in 0..pairs.size {
+            if pairs.pairs[i][j] == Some(nr) {
+                pair.push((i, j));
+                taken.insert(j);
             }
         }
     }
@@ -82,31 +77,32 @@ fn list_of_pairs(pairs: &Pairs, nr: usize) -> Vec<(usize, usize)> {
 
 fn generate_groups(mut names: Vec<&str>) -> Vec<Vec<Vec<String>>> {
     let mut matrix_of_groups = Vec::<Vec<Vec<String>>>::new();
-    let parity =if names.len() % 2 != 0 {
-        names.push(""); //dummy
-        Parity::ODD
+    let parity = if names.len().is_multiple_of(2) {
+        Parity::Even
     } else {
-        Parity::EVEN
+        names.push(""); //dummy
+        Parity::Odd
     };
     let pair_matrix = Pairs::new(names.len());
     for nr in 0..pair_matrix.size - 1 {
         let mut pairs = Vec::<Vec<String>>::new();
         let pairing = list_of_pairs(&pair_matrix, nr);
         match parity {
-            Parity::EVEN => {
-                for item in pairing.iter() {
-                    let pair = vec![names[item.0].to_string(), names[item.1].to_string()];
+            Parity::Even => {
+                for item in &pairing {
+                    let pair = vec![names[item.0].to_owned(), names[item.1].to_owned()];
                     pairs.push(pair);
                 }
             }
-            Parity::ODD => { //change find the dummy i = size - 1
-                let dummy = names.len()-1;
+            Parity::Odd => {
+                //change find the dummy i = size - 1
+                let dummy = names.len() - 1;
                 let mut alone_index = 0;
-                for i in 0..pairing.len()  {
+                for i in 0..pairing.len() {
                     if pairing[i].0 != dummy && pairing[i].1 != dummy {
                         let pair = vec![
-                            names[pairing[i].0].to_string(),
-                            names[pairing[i].1].to_string(),
+                            names[pairing[i].0].to_owned(),
+                            names[pairing[i].1].to_owned(),
                         ];
                         pairs.push(pair);
                     } else if pairing[i].0 == dummy {
@@ -115,11 +111,10 @@ fn generate_groups(mut names: Vec<&str>) -> Vec<Vec<Vec<String>>> {
                         alone_index = pairing[i].0;
                     }
                 }
-                pairs[0].push(names[alone_index].to_string());
+                pairs[0].push(names[alone_index].to_owned());
             }
         }
-
-        //fastrand::shuffle(&mut pairs);
+        fastrand::shuffle(&mut pairs);
         matrix_of_groups.push(pairs);
     }
     matrix_of_groups
@@ -130,18 +125,18 @@ fn generate_list_of_names(namestr: &str) -> Vec<String> {
     let name_list = namestr
         .trim()
         .lines()
-        .map(|line| line.trim().to_string())
+        .map(|line| line.trim().to_owned())
         .collect::<Vec<String>>();
     let mut new_name_list = Vec::new();
-    for name in name_list.iter() {
+    for name in &name_list {
         new_name_list.push(name.replace(char::is_whitespace, " "));
     }
     new_name_list
 }
 
-use rust_xlsxwriter::*;
+use rust_xlsxwriter::{Workbook, XlsxError};
 
-fn create_xlsx(all_pairs: Vec<Vec<Vec<String>>>) -> Result<Vec<u8>, XlsxError> {
+fn create_xlsx(all_pairs: &[Vec<Vec<String>>]) -> Result<Vec<u8>, XlsxError> {
     let mut workbook = Workbook::new();
 
     for periode in 0..all_pairs.len() {
@@ -149,18 +144,18 @@ fn create_xlsx(all_pairs: Vec<Vec<Vec<String>>>) -> Result<Vec<u8>, XlsxError> {
             .add_worksheet()
             .set_name(format!("{}", periode + 1))?;
         let mut row: usize = 1;
-        let mut grp_nr = 1;
+
         let mut col = 1;
-        for grp in all_pairs[periode].iter() {
+        for (grp_nr, grp) in (1..).zip(all_pairs[periode].iter()) {
             if (row / 4) as f32 >= (all_pairs[0].len() / 2) as f32 {
                 col += 4;
                 row = 1;
             }
-            worksheet.write_string(row as u32, col, format!("Par {}", grp_nr))?;
+            worksheet.write_string(row as u32, col, format!("Par {grp_nr}"))?;
             for name in grp.iter().enumerate() {
-                 worksheet.write_string((row + name.0+1) as u32, col, name.1)?;
+                worksheet.write_string((row + name.0 + 1) as u32, col, name.1)?;
             }
-            grp_nr += 1;
+
             row += 4;
         }
     }

@@ -3,20 +3,11 @@ use std::future::Future;
 use crate::{create_xlsx, generate_groups, generate_list_of_names};
 
 /// We derive Deserialize/Serialize so we can persist app state on shutdown.
-#[derive(serde::Deserialize, serde::Serialize)]
+#[derive(serde::Deserialize, serde::Serialize, Default)]
 #[serde(default)] // if we add new fields, give them default values when deserializing old state
 pub struct App {
     // Example stuff:
     label: String,
-}
-
-impl Default for App {
-    fn default() -> Self {
-        Self {
-            // Example stuff:
-            label: "".to_owned(),
-        }
-    }
 }
 
 impl App {
@@ -83,7 +74,7 @@ impl eframe::App for App {
                 let task = rfd::AsyncFileDialog::new()
                     .set_file_name("Makkerskaber.xlsx")
                     .save_file();
-                let contents = create_xlsx(list_of_pairs).expect("moo");
+                let contents = create_xlsx(&list_of_pairs).expect("moo");
 
                 execute(async move {
                     let file = task.await;
