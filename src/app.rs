@@ -1,6 +1,6 @@
 use std::future::Future;
 
-use crate::{create_xlsx, generate_list_of_names, generate_pairs};
+use crate::{create_xlsx, generate_groups, generate_list_of_names};
 
 /// We derive Deserialize/Serialize so we can persist app state on shutdown.
 #[derive(serde::Deserialize, serde::Serialize)]
@@ -78,7 +78,7 @@ impl eframe::App for App {
                 let name_str = self.label.clone();
                 let mut list_of_names = generate_list_of_names(&name_str);
                 fastrand::shuffle(&mut list_of_names);
-                let list_of_pairs = generate_pairs(list_of_names.iter().map(|s| &**s).collect());
+                let list_of_pairs = generate_groups(list_of_names.iter().map(|s| &**s).collect());
 
                 let task = rfd::AsyncFileDialog::new()
                     .set_file_name("Makkerskaber.xlsx")
