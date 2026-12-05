@@ -24,7 +24,6 @@ enum Parity {
 struct Pairs {
     pairs: Vec<Vec<Option<usize>>>,
     size: usize,
-    parity: Parity,
 }
 
 impl Pairs {
@@ -33,10 +32,10 @@ impl Pairs {
     /// pairs[3][4] contains the period where student number 3 and 4 are paired e.g. pairs[3][4] =Some(7).
     /// We have pairs[3][4]=pairs[4][3] and pairs[i][i]= Nome
     fn new(org_size: usize) -> Self {
-        let (size, parity) = if org_size % 2 != 0 {
-            (1 + org_size, Parity::ODD)
+        let size  = if org_size % 2 != 0 {
+            1 + org_size
         } else {
-            (org_size, Parity::EVEN)
+            org_size
         };
         let mut pairs = vec![vec![None; size]; size];
         for i in 0..size {
@@ -59,7 +58,6 @@ impl Pairs {
         Pairs {
             pairs,
             size,
-            parity,
         }
     }
 }
@@ -84,41 +82,44 @@ fn list_of_pairs(pairs: &Pairs, nr: usize) -> Vec<(usize, usize)> {
 
 fn generate_groups(mut names: Vec<&str>) -> Vec<Vec<Vec<String>>> {
     let mut matrix_of_groups = Vec::<Vec<Vec<String>>>::new();
-    if names.len() % 2 != 0 {
+    let parity =if names.len() % 2 != 0 {
         names.push(""); //dummy
-    }
+        Parity::ODD
+    } else {
+        Parity::EVEN
+    };
     let pair_matrix = Pairs::new(names.len());
     for nr in 0..pair_matrix.size - 1 {
         let mut pairs = Vec::<Vec<String>>::new();
         let pairing = list_of_pairs(&pair_matrix, nr);
-        match pair_matrix.parity {
+        match parity {
             Parity::EVEN => {
                 for item in pairing.iter() {
                     let pair = vec![names[item.0].to_string(), names[item.1].to_string()];
                     pairs.push(pair);
                 }
             }
-            Parity::ODD => {
-                for i in 0..pairing.len() - 1 {
-                    if i != pairing.len() - 2 {
+            Parity::ODD => { //change find the dummy i = size - 1
+                let dummy = names.len()-1;
+                let mut alone_index = 0;
+                for i in 0..pairing.len()  {
+                    if pairing[i].0 != dummy && pairing[i].1 != dummy {
                         let pair = vec![
                             names[pairing[i].0].to_string(),
                             names[pairing[i].1].to_string(),
                         ];
                         pairs.push(pair);
+                    } else if pairing[i].0 == dummy {
+                        alone_index = pairing[i].1;
                     } else {
-                        let pair = vec![
-                            names[pairing[i].0].to_string(),
-                            names[pairing[i].1].to_string(),
-                            names[pairing[i + 1].0].to_string(),
-                        ];
-                        pairs.push(pair);
+                        alone_index = pairing[i].0;
                     }
                 }
+                pairs[0].push(names[alone_index].to_string());
             }
         }
 
-        fastrand::shuffle(&mut pairs);
+        //fastrand::shuffle(&mut pairs);
         matrix_of_groups.push(pairs);
     }
     matrix_of_groups
