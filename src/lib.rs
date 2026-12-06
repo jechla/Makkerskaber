@@ -1,5 +1,5 @@
 #![warn(clippy::all, rust_2018_idioms)]
-#[expect(clippy::cast_possible_truncation)]
+
 /// This module contains functions for creating pairs of students.
 /// Given a list of n students, we will create all pairs of students in the following manner:
 /// If the students are called A,B,C,D,E,F, then a possible pairing is (A,B), (C,D) and (E,F).
@@ -151,9 +151,18 @@ fn create_xlsx(all_pairs: &[Vec<Vec<String>>]) -> Result<Vec<u8>, XlsxError> {
                 col += 4;
                 row = 1;
             }
-            worksheet.write_string(row as u32, col, format!("Par {grp_nr}"))?;
+
+            worksheet.write_string(
+                u32::try_from(row).unwrap_or(0),
+                col,
+                format!("Par {grp_nr}"),
+            )?;
             for name in grp.iter().enumerate() {
-                worksheet.write_string((row + name.0 + 1) as u32, col, name.1)?;
+                worksheet.write_string(
+                    u32::try_from(row + name.0 + 1).unwrap_or(0),
+                    col,
+                    name.1,
+                )?;
             }
 
             row += 4;
